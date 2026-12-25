@@ -1,11 +1,15 @@
 <?php
 
+use App\Http\Controllers\BrandController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified', 'role:admin'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
+
+    // Brand Route
+    Route::resource('brands', BrandController::class);
 });
 
 require __DIR__.'/settings.php';

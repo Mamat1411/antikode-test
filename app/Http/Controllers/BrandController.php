@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\BrandRequest;
+use App\Services\BrandService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class BrandController extends Controller
+{
+    public function __construct(
+        private BrandService $brandService
+    ) {}
+
+    /**
+     * Display a listing of the resource.
+     */
+    public function index(Request $request): Response
+    {
+        $search = $request->string('search')->toString();
+
+        return Inertia::render('brands/index', [
+            'brands' => $this->brandService->getAllBrands(search: $search)->withQueryString(),
+            'search' => $search,
+        ]);
+    }
+
+    /**
+     * Show the form for creating a new resource.
+     */
+    public function create(): Response
+    {
+        return Inertia::render('brands/create');
+    }
+
+    /**
+     * Store a newly created resource in storage.
+     */
+    public function store(BrandRequest $request): RedirectResponse
+    {
+        $this->brandService->addNewBrand($request->validated());
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Brand created.']);
+
+        return to_route('brands.index');
+    }
+
+    /**
+     * Display the specified resource.
+     */
+    public function show(string $id): Response
+    {
+        return Inertia::render('brands/show', [
+            'brand' => $this->brandService->getBrandById($id),
+        ]);
+    }
+
+    /**
+     * Show the form for editing the specified resource.
+     */
+    public function edit(string $id): Response
+    {
+        return Inertia::render('brands/edit', [
+            'brand' => $this->brandService->getBrandById($id),
+        ]);
+    }
+
+    /**
+     * Update the specified resource in storage.
+     */
+    public function update(BrandRequest $request, string $id): RedirectResponse
+    {
+        $this->brandService->updateBrandById($id, $request->validated());
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Brand updated.']);
+
+        return to_route('brands.index');
+    }
+
+    /**
+     * Remove the specified resource from storage.
+     */
+    public function destroy(string $id): RedirectResponse
+    {
+        $this->brandService->deleteBrandById($id);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Brand deleted.']);
+
+        return to_route('brands.index');
+    }
+}
