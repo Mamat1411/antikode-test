@@ -1,10 +1,10 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import DeleteBrandDialog from '@/components/delete-brand-dialog';
 import Heading from '@/components/heading';
+import SearchInput from '@/components/search-input';
 import TablePagination from '@/components/table-pagination';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
     Table,
     TableBody,
@@ -44,24 +44,13 @@ export default function BrandsIndex({
                     </Button>
                 </div>
 
-                <Form
-                    {...index.form()}
-                    key={search}
-                    options={{ preserveState: true, replace: true }}
-                    className="flex max-w-sm gap-2"
-                >
-                    <input type="hidden" name="per_page" value={perPage} />
-                    <Input
-                        type="search"
-                        name="search"
-                        defaultValue={search}
-                        placeholder="Search brands"
-                        aria-label="Search brands"
-                    />
-                    <Button type="submit" variant="secondary">
-                        Search
-                    </Button>
-                </Form>
+                <SearchInput
+                    search={search}
+                    perPage={perPage}
+                    indexUrl={(query) => index.url({ query })}
+                    placeholder="Search brands"
+                    label="Search brands"
+                />
 
                 <div className="rounded-lg border">
                     <Table>
