@@ -143,15 +143,15 @@ describe('store', function () {
         'too long' => [str_repeat('a', 101), 'The name field must not be greater than 100 characters.'],
     ]);
 
-    it('rejects a duplicate name', function () {
+    it('rejects a duplicate name regardless of case', function (string $name) {
         actingAsAdmin();
         Brand::factory()->create(['name' => 'Kopi Senja']);
 
-        $response = $this->post(route('brands.store'), ['name' => 'Kopi Senja']);
+        $response = $this->post(route('brands.store'), ['name' => $name]);
 
         $response->assertSessionHasErrors(['name' => 'The name has already been taken.']);
         $this->assertDatabaseCount('brands', 1);
-    });
+    })->with(['Kopi Senja', 'kopi SENJA']);
 });
 
 describe('update', function () {
@@ -172,6 +172,16 @@ describe('update', function () {
         $response = $this->put(route('brands.update', $brand), ['name' => 'Kopi Senja']);
 
         $response->assertSessionHasNoErrors();
+    });
+
+    it('allows changing only the case of its own name', function () {
+        actingAsAdmin();
+        $brand = Brand::factory()->create(['name' => 'kopi senja']);
+
+        $response = $this->put(route('brands.update', $brand), ['name' => 'Kopi Senja']);
+
+        $response->assertSessionHasNoErrors();
+        expect($brand->fresh()->name)->toBe('Kopi Senja');
     });
 
     it('rejects the name of another brand', function () {
