@@ -22,7 +22,10 @@ export default function DeleteBrandDialog({ brand }: { brand: Brand }) {
             </DialogTrigger>
             <DialogContent>
                 <DialogTitle>Delete {brand.name}?</DialogTitle>
-                <DialogDescription>This cannot be undone.</DialogDescription>
+                <DialogDescription>
+                    All outlets of this brand will be deleted too. This cannot
+                    be undone.
+                </DialogDescription>
 
                 <Form {...destroy.form(brand.id)}>
                     {({ processing }) => (

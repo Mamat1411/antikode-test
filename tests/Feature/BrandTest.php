@@ -1,14 +1,10 @@
 <?php
 
 use App\Models\Brand;
+use App\Models\Outlet;
 use App\Models\User;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
-
-function actingAsAdmin(): void
-{
-    test()->actingAs(User::factory()->admin()->create());
-}
 
 describe('access', function () {
     it('redirects guests to the login page', function () {
@@ -111,6 +107,21 @@ describe('pages', function () {
         'edit' => ['brands.edit', 'brands/edit'],
     ]);
 
+    it('lists only the outlets of the shown brand, by name', function () {
+        actingAsAdmin();
+        $brand = Brand::factory()->create();
+        Outlet::factory()->for($brand)->create(['name' => 'Senja Sudirman']);
+        Outlet::factory()->for($brand)->create(['name' => 'Senja Kemang']);
+        Outlet::factory()->create();
+
+        $response = $this->get(route('brands.show', $brand));
+
+        $response->assertInertia(fn (Assert $page) => $page
+            ->has('outlets', 2)
+            ->where('outlets.0.name', 'Senja Kemang')
+            ->where('outlets.1.name', 'Senja Sudirman'));
+    });
+
     it('returns 404 for an unknown brand', function () {
         actingAsAdmin();
 
@@ -204,4 +215,13 @@ it('deletes a brand and redirects to the list', function () {
 
     $response->assertRedirect(route('brands.index'));
     $this->assertModelMissing($brand);
+});
+
+it('deletes the outlets of a deleted brand', function () {
+    actingAsAdmin();
+    $outlet = Outlet::factory()->create();
+
+    $this->delete(route('brands.destroy', $outlet->brand_id));
+
+    $this->assertModelMissing($outlet);
 });

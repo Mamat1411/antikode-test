@@ -1,18 +1,10 @@
-import { Form, Head, Link, router } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import DeleteBrandDialog from '@/components/delete-brand-dialog';
 import Heading from '@/components/heading';
+import TablePagination from '@/components/table-pagination';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectGroup,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import {
     Table,
     TableBody,
@@ -31,41 +23,12 @@ type Props = {
     perPageOptions: number[];
 };
 
-function PageButton({ url, label }: { url: string | null; label: string }) {
-    if (!url) {
-        return (
-            <Button variant="outline" size="sm" disabled>
-                {label}
-            </Button>
-        );
-    }
-
-    return (
-        <Button variant="outline" size="sm" asChild>
-            <Link href={url} preserveScroll>
-                {label}
-            </Link>
-        </Button>
-    );
-}
-
 export default function BrandsIndex({
     brands,
     search,
     perPage,
     perPageOptions,
 }: Props) {
-    function changePerPage(value: string) {
-        // No `page` in the query, so the list starts over at page 1.
-        router.get(
-            index.url({
-                query: { per_page: value, search: search || undefined },
-            }),
-            {},
-            { preserveState: true, preserveScroll: true, replace: true },
-        );
-    }
-
     return (
         <>
             <Head title="Brands" />
@@ -165,40 +128,13 @@ export default function BrandsIndex({
                     </Table>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <p className="text-sm text-muted-foreground">
-                        Page {brands.current_page} of {brands.last_page} (
-                        {brands.total} total)
-                    </p>
-                    <div className="flex items-center gap-2">
-                        <Label htmlFor="per-page">Rows per page</Label>
-                        <Select
-                            value={String(perPage)}
-                            onValueChange={changePerPage}
-                        >
-                            <SelectTrigger id="per-page" size="sm">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent side="top">
-                                <SelectGroup>
-                                    {perPageOptions.map((option) => (
-                                        <SelectItem
-                                            key={option}
-                                            value={String(option)}
-                                        >
-                                            {option}
-                                        </SelectItem>
-                                    ))}
-                                </SelectGroup>
-                            </SelectContent>
-                        </Select>
-                        <PageButton
-                            url={brands.prev_page_url}
-                            label="Previous"
-                        />
-                        <PageButton url={brands.next_page_url} label="Next" />
-                    </div>
-                </div>
+                <TablePagination
+                    paginator={brands}
+                    search={search}
+                    perPage={perPage}
+                    perPageOptions={perPageOptions}
+                    indexUrl={(query) => index.url({ query })}
+                />
             </div>
         </>
     );
