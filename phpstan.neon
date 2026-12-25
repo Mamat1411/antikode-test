@@ -11,3 +11,8 @@ parameters:
         - routes/
 
     level: 7
+
+    # Array and generic details in PHPDoc are not required.
+    ignoreErrors:
+        - identifier: missingType.generics
+        - identifier: missingType.iterableValue
