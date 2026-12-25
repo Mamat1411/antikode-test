@@ -61,8 +61,11 @@ class BrandController extends Controller
      */
     public function show(string $id): Response
     {
+        $brand = $this->brandService->getBrandById($id);
+
         return Inertia::render('brands/show', [
-            'brand' => $this->brandService->getBrandById($id),
+            'brand' => $brand,
+            'outlets' => $brand->outlets()->orderBy('name')->get(),
         ]);
     }
 

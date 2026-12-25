@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Brand;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class BrandService
@@ -22,6 +23,11 @@ class BrandService
             'created_at',
             'updated_at',
         ]);
+    }
+
+    public function getBrandOptions(): Collection
+    {
+        return $this->brand->orderBy('name')->get(['id', 'name']);
     }
 
     public function getBrandById(string $id): Brand
