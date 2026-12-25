@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Brand;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Str;
 
 class BrandRequest extends FormRequest
 {
@@ -27,10 +29,20 @@ class BrandRequest extends FormRequest
 
         return [
             'name' => [
+                'bail',
                 $isUpdate ? 'sometimes' : 'required',
                 'string',
                 'max:100',
-                Rule::unique('brands')->ignore($this->route('brand')),
+                function (string $attribute, mixed $value, Closure $fail) {
+                    $isTaken = Brand::query()
+                        ->whereRaw('lower(name) = ?', [Str::lower($value)])
+                        ->when($this->route('brand'), fn ($query, $id) => $query->whereKeyNot($id))
+                        ->exists();
+
+                    if ($isTaken) {
+                        $fail('The name has already been taken.');
+                    }
+                },
             ],
         ];
     }
