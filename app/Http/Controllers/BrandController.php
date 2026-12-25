@@ -11,6 +11,8 @@ use Inertia\Response;
 
 class BrandController extends Controller
 {
+    private const PER_PAGE_OPTIONS = [5, 10, 25, 50];
+
     public function __construct(
         private BrandService $brandService
     ) {}
@@ -21,10 +23,17 @@ class BrandController extends Controller
     public function index(Request $request): Response
     {
         $search = $request->string('search')->toString();
+        $perPage = $request->integer('per_page');
+
+        if (! in_array($perPage, self::PER_PAGE_OPTIONS, true)) {
+            $perPage = self::PER_PAGE_OPTIONS[0];
+        }
 
         return Inertia::render('brands/index', [
-            'brands' => $this->brandService->getAllBrands(search: $search)->withQueryString(),
+            'brands' => $this->brandService->getAllBrands($perPage, $search)->withQueryString(),
             'search' => $search,
+            'perPage' => $perPage,
+            'perPageOptions' => self::PER_PAGE_OPTIONS,
         ]);
     }
 
