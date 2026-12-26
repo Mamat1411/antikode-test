@@ -29,7 +29,7 @@ class RegisterRequest extends FormRequest
                 'email',
                 'unique:users,email',
             ],
-            'password' => ['required', 'string', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', 'min:8'],
         ];
     }
 }
