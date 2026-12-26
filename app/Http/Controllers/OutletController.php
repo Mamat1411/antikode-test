@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\LocationRequest;
 use App\Http\Requests\OutletRequest;
+use App\Http\Resources\LocationResource;
+use App\Http\Responses\ApiResponse;
 use App\Models\Outlet;
 use App\Services\BrandService;
 use App\Services\OutletService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -102,5 +106,14 @@ class OutletController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Outlet deleted.']);
 
         return to_route('outlets.index');
+    }
+
+    public function findNearestOutlet(LocationRequest $locationRequest): JsonResponse
+    {
+        $outlet = $this->outletService->findNearestOutlet($locationRequest->validated());
+
+        return ApiResponse::success(
+            new LocationResource($outlet),
+        );
     }
 }

@@ -25,6 +25,8 @@ class Outlet extends Model
 
     /**
      * Get the brand that owns the Outlet
+     *
+     * @return BelongsTo<Brand, $this>
      */
     public function brand(): BelongsTo
     {
@@ -39,5 +41,17 @@ class Outlet extends Model
                 ->whereLike('name', "%{$search}%")
                 ->orWhereLike('address', "%{$search}%");
         });
+    }
+
+    #[Scope()]
+    protected function withDistanceFrom(Builder $query, float $latitude, float $longitude): void
+    {
+        $haversine = '6371 * 2 * asin(sqrt(
+            power(sin(radians(latitude - ?) / 2), 2)
+            + cos(radians(?)) * cos(radians(latitude))
+            * power(sin(radians(longitude - ?) / 2), 2)
+        ))';
+
+        $query->selectRaw("{$haversine} as distance_km", [$latitude, $latitude, $longitude]);
     }
 }

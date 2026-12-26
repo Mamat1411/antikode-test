@@ -60,4 +60,16 @@ class OutletService
         $outlet = $this->getOutletById($id);
         $outlet->delete();
     }
+
+    public function findNearestOutlet(array $coordinates): Outlet
+    {
+        $outlet = $this->outlet
+            ->select(['id', 'name', 'address', 'brand_id', 'latitude', 'longitude'])
+            ->with('brand:id,name')
+            ->withDistanceFrom($coordinates['latitude'], $coordinates['longitude'])
+            ->orderBy('distance_km')
+            ->whereNotNull(['latitude', 'longitude'])->firstOrFail();
+
+        return $outlet;
+    }
 }
