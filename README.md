@@ -9,7 +9,8 @@ A platform for brands, their outlets and their members, built with Laravel 13, I
 | Brand management (create, view, edit, delete)   | Done        |
 | Outlet management (create, view, edit, delete)  | Done        |
 | Seed data from `outlets.csv`                    | Done        |
-| Nearest outlet API (`GET /api/outlets/nearest`) | Not started |
+| Nearest outlet API (`GET /api/outlets/nearest`) | Done        |
+| Member authentication API                       | Done        |
 | Part 2: vouchers, points and redemptions        | Not started |
 
 ## Running the application
@@ -38,13 +39,61 @@ On start, a one-off `setup` service creates `.env`, installs the dependencies, g
 
 The ports 8000 and 5173 can be changed with `APP_PORT` and `VITE_PORT`.
 
-### Logging in
+### Accounts
 
-| Email              | Password   |
-| ------------------ | ---------- |
-| `test@example.com` | `password` |
+| Email                | Password   | Used for                         |
+| -------------------- | ---------- | -------------------------------- |
+| `admin@example.com`  | `password` | the CMS at http://localhost:8000 |
+| `member@example.com` | `password` | the API                          |
 
-This account is an admin. Public registration is disabled.
+The CMS has no public registration. Members can register through the API.
+
+## API
+
+| Method and path            | Token | Purpose                                           |
+| -------------------------- | ----- | ------------------------------------------------- |
+| `GET /api/outlets/nearest` | No    | Nearest outlet to a position                      |
+| `POST /api/auth/register`  | No    | Create a member account                           |
+| `POST /api/auth/login`     | No    | Get a token (members only, 5 attempts per minute) |
+| `GET /api/auth/me`         | Yes   | The logged-in member                              |
+| `POST /api/auth/logout`    | Yes   | Revoke the token in use                           |
+
+Every response has `status` and `message`. Successful ones may add `data`, and validation failures add `errors`.
+
+### Nearest outlet
+
+```bash
+curl "http://localhost:8000/api/outlets/nearest?latitude=-6.9&longitude=107.6"
+```
+
+```json
+{
+    "status": 200,
+    "message": "Success",
+    "data": {
+        "id": "01a2b044-83e1-7628-9b2b-5cad385d42a8",
+        "brand": "Kopi Senja",
+        "name": "Senja Bandung",
+        "address": "Jl. Braga",
+        "distance_km": 2.23,
+        "latitude": -6.9175,
+        "longitude": 107.6098
+    }
+}
+```
+
+`latitude` (-90 to 90) and `longitude` (-180 to 180) are required. Invalid values return 422. If no outlet has coordinates, the response is 404.
+
+### Authentication
+
+```bash
+curl -X POST http://localhost:8000/api/auth/login \
+    -d email=member@example.com -d password=password
+```
+
+Send the returned `data.access_token` as `Authorization: Bearer <token>`.
+
+Registration takes `name`, `email`, `password` (at least 8 characters) and `password_confirmation`.
 
 ### Useful commands
 
@@ -61,9 +110,9 @@ docker compose exec app php artisan migrate:fresh --seed
 
 ## Technical decisions
 
-**Inertia for the CMS.** The CMS uses Inertia with React and Laravel's session authentication, so it needs no separate API or token handling. Routes are called from TypeScript through Laravel Wayfinder, and UI components come from shadcn/ui.
+**Inertia for the CMS, tokens for the API.** The CMS uses Inertia with React and Laravel's session authentication, so it needs no separate API or token handling. The member API uses Laravel Sanctum bearer tokens, which stay valid until logout. Routes are called from TypeScript through Laravel Wayfinder, and UI components come from shadcn/ui.
 
-**Access control.** Users have a `role` column, and a middleware limits the dashboard, brands and outlets to admins.
+**Access control.** Users have a `role` column (`admin` or `user`, the latter being a member). A middleware limits the dashboard, brands and outlets to admins, and the API login refuses admin accounts, so an admin password alone never yields a token.
 
 **UUID primary keys** are the standard for every table of the application, users included, so identifiers in URLs and API responses cannot be guessed by counting. Framework tables that do not need them, such as jobs, keep Laravel's defaults.
 
@@ -73,16 +122,21 @@ docker compose exec app php artisan migrate:fresh --seed
 
 **Coordinates** are stored as `decimal(10,7)`. An outlet may have no coordinates, but latitude and longitude must be filled in together.
 
+**Nearest outlet.** The database computes the Haversine distance, sorts by it and returns one row, so PHP never loads every outlet. No PostGIS extension is needed. The query still computes the distance for every outlet with coordinates; a spatial index would be the next step for a large table.
+
 **Deleting a brand** also deletes its outlets (database cascade). The confirmation dialog says so.
 
 **Lists** are paginated on the server (5, 10, 25 or 50 rows) and search as you type, after a 300 ms pause.
 
-**Testing and code quality.** Feature tests are written with Pest and run against an in-memory SQLite database. PHPStan runs at level 7, without requiring generic and iterable types in PHPDoc.
+**Testing and code quality.** Feature tests are written with Pest and run against an in-memory SQLite database (3.35 or later has the math functions the distance query needs). PHPStan runs at level 7, without requiring generic and iterable types in PHPDoc.
 
 ## Assumptions
 
 - An outlet belongs to exactly one brand.
 - Only admins use the CMS.
+- "The user's coordinates" in the brief means the position sent with the request. Finding the nearest outlet therefore needs no account.
+- Redeeming vouchers and viewing point history will need a member account. Registration is open to anyone.
+- Email addresses are deliberately not verified, to make testing easy: a new member is marked as verified at registration, so no mail server or inbox is needed. A real project must verify the address before the account can be used.
 - `outlets.csv` is reference data loaded by the seeder. The CMS has no CSV upload.
 
 The file contains some inconsistent rows, which were cleaned before seeding:
@@ -95,4 +149,4 @@ The file contains some inconsistent rows, which were cleaned before seeding:
 | Senja Sudirman appears twice                               | Seeded once               |
 | `kopi senja` differs only in letter case from `Kopi Senja` | Treated as the same brand |
 
-This gives 2 brands and 7 outlets from the file. The seeders also add 10 random brands, 10 random outlets and 10 non-admin users as demo data.
+This gives 2 brands and 7 outlets from the file. The seeders also add 10 random brands and 10 random outlets, placed anywhere in the world, as demo data.
