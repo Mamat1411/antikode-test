@@ -11,7 +11,7 @@ Route::group([
     'prefix' => '/auth',
 ], function () {
 
-    Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
     Route::post('/register', [AuthController::class, 'register']);
 
     Route::group([
@@ -27,4 +27,4 @@ Route::group([
     });
 });
 
-Route::get('/outlets/nearest', [OutletController::class, 'findNearestOutlet'])->middleware('throttle:5,1');
+Route::get('/outlets/nearest', [OutletController::class, 'findNearestOutlet']);
