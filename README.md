@@ -112,7 +112,7 @@ docker compose exec app php artisan migrate:fresh --seed
 
 **Inertia for the CMS, tokens for the API.** The CMS uses Inertia with React and Laravel's session authentication, so it needs no separate API or token handling. The member API uses Laravel Sanctum bearer tokens, which stay valid until logout. Routes are called from TypeScript through Laravel Wayfinder, and UI components come from shadcn/ui.
 
-**Access control.** Users have a `role` column (`admin` or `user`, the latter being a member). A middleware limits the dashboard, brands and outlets to admins, and the API login refuses admin accounts, so an admin password alone never yields a token.
+**Access control.** Users have a `role` column (`admin` or `user`, the latter being a member). The web application is for admins only: its login refuses members, and a middleware protects the dashboard, brands, outlets and settings pages. The API login does the reverse and refuses admin accounts, so an admin password alone never yields a token.
 
 **UUID primary keys** are the standard for every table of the application, users included, so identifiers in URLs and API responses cannot be guessed by counting. Framework tables that do not need them, such as jobs, keep Laravel's defaults.
 
@@ -133,10 +133,11 @@ docker compose exec app php artisan migrate:fresh --seed
 ## Assumptions
 
 - An outlet belongs to exactly one brand.
-- Only admins use the CMS.
+- Only admins use the web application. Members use the API only.
 - "The user's coordinates" in the brief means the position sent with the request. Finding the nearest outlet therefore needs no account.
 - Redeeming vouchers and viewing point history will need a member account. Registration is open to anyone.
 - Email addresses are deliberately not verified, to make testing easy: a new member is marked as verified at registration, so no mail server or inbox is needed. A real project must verify the address before the account can be used.
+- Members cannot delete their account: the brief does not ask for it, the API offers no way to do it, and the web settings page is for admins only.
 - `outlets.csv` is reference data loaded by the seeder. The CMS has no CSV upload.
 
 The file contains some inconsistent rows, which were cleaned before seeding:

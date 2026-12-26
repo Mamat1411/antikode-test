@@ -9,8 +9,8 @@ test('login screen can be rendered', function () {
     $response->assertOk();
 });
 
-test('users can authenticate using the login screen', function () {
-    $user = User::factory()->create();
+test('admins can authenticate using the login screen', function () {
+    $user = User::factory()->admin()->create();
 
     $response = $this->post(route('login.store'), [
         'email' => $user->email,
@@ -21,8 +21,8 @@ test('users can authenticate using the login screen', function () {
     $response->assertRedirect(route('dashboard', absolute: false));
 });
 
-test('users can not authenticate with invalid password', function () {
-    $user = User::factory()->create();
+test('admins can not authenticate with invalid password', function () {
+    $user = User::factory()->admin()->create();
 
     $this->post(route('login.store'), [
         'email' => $user->email,
@@ -30,6 +30,18 @@ test('users can not authenticate with invalid password', function () {
     ]);
 
     $this->assertGuest();
+});
+
+test('members can not authenticate on the web', function () {
+    $member = User::factory()->create();
+
+    $response = $this->post(route('login.store'), [
+        'email' => $member->email,
+        'password' => 'password',
+    ]);
+
+    $this->assertGuest();
+    $response->assertSessionHasErrors('email');
 });
 
 test('users can logout', function () {
