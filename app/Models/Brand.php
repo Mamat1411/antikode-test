@@ -23,6 +23,14 @@ class Brand extends Model
         return $this->hasMany(Outlet::class);
     }
 
+    /**
+     * Get all of the vouchers for the Brand
+     */
+    public function vouchers(): HasMany
+    {
+        return $this->hasMany(Voucher::class);
+    }
+
     #[Scope()]
     protected function search(Builder $query, ?string $search): void
     {
