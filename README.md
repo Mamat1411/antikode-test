@@ -4,14 +4,16 @@ A platform for brands, their outlets and their members, built with Laravel 13, I
 
 ## Status
 
-| Feature                                         | State       |
-| ----------------------------------------------- | ----------- |
-| Brand management (create, view, edit, delete)   | Done        |
-| Outlet management (create, view, edit, delete)  | Done        |
-| Seed data from `outlets.csv`                    | Done        |
-| Nearest outlet API (`GET /api/outlets/nearest`) | Done        |
-| Member authentication API                       | Done        |
-| Part 2: vouchers, points and redemptions        | Not started |
+| Feature                                         | State |
+| ----------------------------------------------- | ----- |
+| Brand management (create, view, edit, delete)   | Done  |
+| Outlet management (create, view, edit, delete)  | Done  |
+| Seed data from `outlets.csv`                    | Done  |
+| Nearest outlet API (`GET /api/outlets/nearest`) | Done  |
+| Member authentication API                       | Done  |
+| Redeem voucher API (`POST /api/vouchers/claim`) | Done  |
+| Point and voucher history API                   | Done  |
+| Redemptions per outlet in the CMS               | Done  |
 
 ## Running the application
 
@@ -57,6 +59,8 @@ The CMS has no public registration. Members can register through the API.
 | `POST /api/auth/login`     | No    | Get a token (members only, 5 attempts per minute) |
 | `GET /api/auth/me`         | Yes   | The logged-in member                              |
 | `POST /api/auth/logout`    | Yes   | Revoke the token in use                           |
+| `POST /api/vouchers/claim` | Yes   | Redeem a voucher (10 requests per minute)         |
+| `GET /api/points/history`  | Yes   | The member's point history and voucher codes      |
 
 Every response has `status` and `message`. Successful ones may add `data`, and validation failures add `errors`.
 
@@ -93,7 +97,62 @@ curl -X POST http://localhost:8000/api/auth/login \
 
 Send the returned `data.access_token` as `Authorization: Bearer <token>`.
 
-Registration takes `name`, `email`, `password` (at least 8 characters) and `password_confirmation`.
+Registration takes `name`, `email`, `password` (at least 8 characters) and `password_confirmation`. A new member starts with 500 points, and so does the seeded member.
+
+### Redeem a voucher
+
+The promo runs every day from 10:00 to 12:00 **Jakarta time**, and the API answers 403 outside those hours. The tests set the clock themselves, so they run at any time of day.
+
+A member redeems a voucher in these steps:
+
+1. **Find an outlet.** `GET /api/outlets/nearest` with the member's position returns the closest outlet and its `id`. It needs no account.
+2. **Log in.** `POST /api/auth/login` returns the token.
+3. **Redeem.** `POST /api/vouchers/claim` with that `outlet_id`. The outlet decides the brand: the member gets one of that brand's vouchers, 100 points are taken, and the redemption is recorded for the outlet.
+4. **Use the code.** The member shows it at the outlet. It stays available in the point history.
+
+Claiming and redeeming are one step here, so the outlet is chosen before the code is issued. The nearest outlet API has no brand filter: it returns the closest outlet of any brand.
+
+```bash
+curl -X POST http://localhost:8000/api/vouchers/claim \
+    -H "Authorization: Bearer <token>" \
+    -H "Accept: application/json" \
+    -d outlet_id=<outlet id>
+```
+
+```json
+{
+    "status": 200,
+    "message": "Voucher Successfully Claimed",
+    "data": {
+        "code": "SENJA482",
+        "brand": "Kopi Senja",
+        "outlet": "Senja Bandung",
+        "claimed_at": "2026-12-28T10:00:00+07:00"
+    }
+}
+```
+
+| Status | When                                            |
+| ------ | ----------------------------------------------- |
+| 401    | No valid token                                  |
+| 403    | Outside promo hours, or the account is an admin |
+| 404    | The outlet does not exist                       |
+| 409    | The brand has no voucher left                   |
+| 422    | `outlet_id` is invalid, or under 100 points     |
+| 429    | More than 10 requests in a minute               |
+
+### Point history
+
+```bash
+curl http://localhost:8000/api/points/history \
+    -H "Authorization: Bearer <token>"
+```
+
+Returns 10 entries per page, newest first, with `links` and `meta` for paging (`?page=2`). Each entry has `amount` (positive for points received, negative for points spent), `created_at` and `voucher`. `voucher` holds the code, brand, outlet and redemption time, or is `null` when the entry is not a redemption.
+
+## CMS
+
+Log in at http://localhost:8000 to manage brands and outlets. An outlet's detail page lists its redemptions: voucher code, member and time (WIB).
 
 ### Useful commands
 
@@ -103,6 +162,9 @@ docker compose exec app composer ci:check
 
 # Run the tests only
 docker compose exec app php artisan test
+
+# Run the concurrency tests on PostgreSQL (not part of the two commands above)
+docker compose exec app composer test:concurrency
 
 # Rebuild the database and seed it again (deletes all data)
 docker compose exec app php artisan migrate:fresh --seed
@@ -124,21 +186,62 @@ docker compose exec app php artisan migrate:fresh --seed
 
 **Nearest outlet.** The database computes the Haversine distance, sorts by it and returns one row, so PHP never loads every outlet. No PostGIS extension is needed. The query still computes the distance for every outlet with coordinates; a spatial index would be the next step for a large table.
 
-**Deleting a brand** also deletes its outlets (database cascade). The confirmation dialog says so.
+**Redeeming under a rush.** One database transaction covers the whole redemption:
 
-**Lists** are paginated on the server (5, 10, 25 or 50 rows) and search as you type, after a 300 ms pause.
+1. It locks one unclaimed voucher of the brand with `FOR UPDATE SKIP LOCKED`, so two requests never get the same code and they do not queue behind each other.
+2. It takes the points with a single `UPDATE ... WHERE points >= 100`, so many requests from one member cannot spend the same points twice.
+3. It writes the point history. If any step fails, everything rolls back.
 
-**Testing and code quality.** Feature tests are written with Pest and run against an in-memory SQLite database (3.35 or later has the math functions the distance query needs). PHPStan runs at level 7, without requiring generic and iterable types in PHPDoc.
+The database backs this up with a `CHECK (points >= 0)` constraint, unique voucher codes and at most one history row per voucher.
+
+One side effect of `SKIP LOCKED`: while the last voucher is locked by a request that then fails (for example, not enough points), another request can be told it is sold out. The voucher is free again right after, so a retry gets it.
+
+**Points** are kept as a balance in `users.points`, which is cheap to read and to check, and as a history in `point_transactions`. Both change in the same transaction.
+
+**Deleting** a brand also deletes its outlets and unclaimed vouchers (database cascade). A brand or outlet with redemptions cannot be deleted, because that would erase what members paid for.
+
+**Brand and outlet lists** are paginated on the server (5, 10, 25 or 50 rows) and search as you type, after a 300 ms pause.
+
+**Testing and code quality.** Feature tests are written with Pest and run against an in-memory SQLite database (3.35 or later has the math functions the distance query needs). SQLite has no row locks, so the concurrency tests use a separate PostgreSQL database (`antikode_testing`, created on first run). They fork one process per request: 20 members competing for 3 vouchers, and one member with 100 points sending 10 requests at once. PHPStan runs at level 7, without requiring generic and iterable types in PHPDoc.
+
+## Kept simple on purpose
+
+These choices fit the size of this test. The last column is what I would do if the application grew.
+
+| Area               | Now                                          | When it grows                                                    |
+| ------------------ | -------------------------------------------- | ---------------------------------------------------------------- |
+| Promo rush         | PostgreSQL locks, request answered directly  | Keep stock in Redis to turn away late requests, or queue them    |
+| Retried requests   | A retry after a lost response redeems again  | Accept an idempotency key                                        |
+| Rate limit         | Per member                                   | Also per IP address, or a waiting room in front of the promo     |
+| Promo rules        | Hours and price are fixed in code            | A promotions table managed in the CMS                            |
+| Vouchers           | Created by the seeder                        | Manage and generate them in the CMS                              |
+| Points             | Registration bonus and redemption only       | Ways to earn, entry types, expiry and balance reconciliation     |
+| Outlet import      | Seeder                                       | CSV upload in the CMS with a validation report, run on the queue |
+| Nearest outlet     | Haversine over every outlet with coordinates | PostGIS with a spatial index                                     |
+| API tokens         | Valid until logout                           | Expiry and refresh                                               |
+| Redemption reports | A list on each outlet page                   | Filters, totals per brand and export                             |
+| Load testing       | Concurrency tests with a few processes       | Load test the running stack with a tool such as k6               |
+| Deployment         | Docker Compose for development               | A production image and pipeline                                  |
 
 ## Assumptions
 
 - An outlet belongs to exactly one brand.
 - Only admins use the web application. Members use the API only.
 - "The user's coordinates" in the brief means the position sent with the request. Finding the nearest outlet therefore needs no account.
-- Redeeming vouchers and viewing point history will need a member account. Registration is open to anyone.
+- Redeeming vouchers and viewing point history need a member account, because points belong to a person. Registration is open to anyone.
 - Email addresses are deliberately not verified, to make testing easy: a new member is marked as verified at registration, so no mail server or inbox is needed. A real project must verify the address before the account can be used.
 - Members cannot delete their account: the brief does not ask for it, the API offers no way to do it, and the web settings page is for admins only.
 - `outlets.csv` is reference data loaded by the seeder. The CMS has no CSV upload.
+
+### Vouchers and points
+
+- "A brand has 3 voucher codes" means three single-use codes in total, not three per day. Once claimed, a code is gone.
+- The seeder creates the 3 vouchers of every seeded brand. A brand added later in the CMS has none, because the brief does not ask for voucher management.
+- One request redeems one voucher. A member may redeem again while they have points and the brand has vouchers, because the brief sets no limit per member.
+- "Redeem at any of the brand's outlets" means the member chooses the outlet when redeeming, and the redemption is recorded for that outlet. Using the code at the counter is not tracked.
+- The promo runs daily, from 10:00:00 up to but not including 12:00:00 Jakarta time. The brief gives hours but no dates.
+- The brief does not say how members get points, so each new member receives 500. This exists to make the API testable.
+- Redemptions cannot be cancelled or refunded, and vouchers and points do not expire.
 
 The file contains some inconsistent rows, which were cleaned before seeding:
 
@@ -150,4 +253,4 @@ The file contains some inconsistent rows, which were cleaned before seeding:
 | Senja Sudirman appears twice                               | Seeded once               |
 | `kopi senja` differs only in letter case from `Kopi Senja` | Treated as the same brand |
 
-This gives 2 brands and 7 outlets from the file. The seeders also add 10 random brands and 10 random outlets, placed anywhere in the world, as demo data.
+This gives 2 brands and 7 outlets from the file. The seeders also add 10 random brands and 10 random outlets, placed anywhere in the world, as demo data. That makes 12 brands with 3 vouchers each.
