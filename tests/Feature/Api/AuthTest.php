@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\PointTransaction;
 use App\Models\User;
 use Database\Seeders\UserSeeder;
 
@@ -41,6 +42,17 @@ describe('login', function () {
         $response->assertOk();
     });
 
+    it('seeds the bonus for the member account only', function () {
+        $this->seed(UserSeeder::class);
+
+        $member = User::query()->where('email', 'member@example.com')->sole();
+        $admin = User::query()->where('email', 'admin@example.com')->sole();
+        expect($member->points)->toBe(500)
+            ->and($admin->points)->toBe(0);
+        $this->assertDatabaseCount('point_transactions', 1);
+        $this->assertDatabaseHas('point_transactions', ['user_id' => $member->id, 'amount' => 500]);
+    });
+
     it('refuses an admin and a wrong password with the same answer', function (bool $admin, string $password) {
         $user = User::factory()->when($admin, fn ($factory) => $factory->admin())->create();
 
@@ -80,11 +92,29 @@ describe('register', function () {
         $response->assertCreated()->assertExactJson([
             'status' => 201,
             'message' => 'Registration Successful',
-            'data' => ['id' => $user->id, 'name' => 'New Member', 'email' => 'new@example.com'],
+            'data' => ['id' => $user->id, 'name' => 'New Member', 'email' => 'new@example.com', 'points' => 500],
         ]);
         expect($user->role)->toBe('user')
             ->and($user->email_verified_at)->not->toBeNull();
         $this->postJson('/api/auth/login', ['email' => 'new@example.com', 'password' => 'secret-password'])->assertOk();
+    });
+
+    it('records the registration bonus in the point history', function () {
+        $this->postJson('/api/auth/register', registerPayload())->assertCreated();
+
+        $user = User::query()->where('email', 'new@example.com')->sole();
+        expect($user->points)->toBe(500);
+        $this->assertDatabaseCount('point_transactions', 1);
+        $this->assertDatabaseHas('point_transactions', ['user_id' => $user->id, 'amount' => 500, 'voucher_id' => null]);
+    });
+
+    it('creates no account when the bonus cannot be recorded', function () {
+        PointTransaction::creating(fn () => throw new RuntimeException('history unavailable'));
+
+        $response = $this->postJson('/api/auth/register', registerPayload());
+
+        $response->assertServerError();
+        $this->assertDatabaseCount('users', 0);
     });
 
     it('rejects invalid input', function (array $overrides, string $field) {

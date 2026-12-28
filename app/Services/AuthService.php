@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class AuthService
@@ -12,7 +13,8 @@ class AuthService
      * Create a new class instance.
      */
     public function __construct(
-        private User $user
+        private User $user,
+        private PointTransactionService $pointTransactionService,
     ) {}
 
     public function register(array $request): User
@@ -22,7 +24,13 @@ class AuthService
         $emailVerifiedAt = now();
         $request['email_verified_at'] = $emailVerifiedAt;
 
-        return $this->user->create($request);
+        return DB::transaction(function () use ($request): User {
+            $user = $this->user->create($request);
+            $this->pointTransactionService->topUp($user, PointTransactionService::REGISTRATION_BONUS);
+
+            return $user;
+        });
+
     }
 
     public function login(array $credentials): string
