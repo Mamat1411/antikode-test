@@ -170,6 +170,14 @@ docker compose exec app composer test:concurrency
 docker compose exec app php artisan migrate:fresh --seed
 ```
 
+## Database
+
+![Entity relationship diagram](docs/Antikode%20Test%20ERD.png)
+
+The migrations are the source of truth. The diagram's source is [`docs/erd.eraser`](docs/erd.eraser), a plain text file written in [Eraser](https://www.eraser.io)'s diagram-as-code syntax. To edit or redraw it, create an entity relationship diagram in Eraser and paste in the contents of the file.
+
+Reading the file: each block is a table with its columns and types. `a.x > b.y` is a many-to-one relationship and `a.x - b.y` is one-to-one. `composite_unique` is a label of ours, not Eraser syntax: the marked columns are unique together.
+
 ## Technical decisions
 
 **Inertia for the CMS, tokens for the API.** The CMS uses Inertia with React and Laravel's session authentication, so it needs no separate API or token handling. The member API uses Laravel Sanctum bearer tokens, which stay valid until logout. Routes are called from TypeScript through Laravel Wayfinder, and UI components come from shadcn/ui.

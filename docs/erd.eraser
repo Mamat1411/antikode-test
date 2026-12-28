@@ -1,0 +1,136 @@
+// Auth
+users [icon: user, color: blue] {
+  id uuid pk
+  name string
+  email string unique
+  email_verified_at timestamp nullable
+  password string
+  role enum([admin, user]) default(user)
+  points int default(0)
+  remember_token string nullable
+  created_at timestamp nullable
+  updated_at timestamp nullable
+}
+
+password_reset_tokens [icon: key, color: blue] {
+  email string pk
+  token string
+  created_at timestamp nullable
+}
+
+sessions [icon: clock, color: blue] {
+  id string pk
+  user_id uuid nullable index
+  ip_address string nullable
+  user_agent text nullable
+  payload text
+  last_activity int index
+}
+
+personal_access_tokens [icon: key, color: blue] {
+  id bigint pk
+  tokenable_type string
+  tokenable_id uuid
+  name text
+  token string unique
+  abilities text nullable
+  last_used_at timestamp nullable
+  expires_at timestamp nullable index
+  created_at timestamp nullable
+  updated_at timestamp nullable
+}
+
+// Cache
+cache [icon: database, color: green] {
+  key string pk
+  value text
+  expiration bigint index
+}
+
+cache_locks [icon: lock, color: green] {
+  key string pk
+  owner string
+  expiration bigint index
+}
+
+// Queue
+jobs [icon: briefcase, color: orange] {
+  id bigint pk
+  queue string index
+  payload text
+  attempts smallint
+  reserved_at int nullable
+  available_at int
+  created_at int
+}
+
+job_batches [icon: layers, color: orange] {
+  id string pk
+  name string
+  total_jobs int
+  pending_jobs int
+  failed_jobs int
+  failed_job_ids text
+  options text nullable
+  cancelled_at int nullable
+  created_at int
+  finished_at int nullable
+}
+
+// Composite index: (connection, queue, failed_at)
+failed_jobs [icon: alert-triangle, color: red] {
+  id bigint pk
+  uuid string unique
+  connection string
+  queue string
+  payload text
+  exception text
+  failed_at timestamp
+}
+
+brands [color: green, icon: store] {
+  id uuid pk
+  name string unique
+  created_at timestamp
+  updated_at timestamp
+}
+
+outlets [icon: map-pin, color: green] {
+  id uuid pk
+  brand_id uuid fk composite_unique
+  name string composite_unique
+  address string
+  latitude decimal(10,7) nullable
+  longitude decimal(10,7) nullable
+  created_at timestamp
+  updated_at timestamp
+}
+
+vouchers [icon: tags, color: yellow] {
+  id uuid pk
+  brand_id uuid fk
+  code string unique
+  claimed_by uuid fk nullable
+  claimed_at timestamp nullable
+  outlet_id uuid fk nullable
+  created_at timestamp
+  updated_at timestamp
+}
+
+point_transactions [icon: money, color: yellow] {
+  id uuid pk
+  user_id uuid fk
+  voucher_id uuid fk unique nullable
+  amount int
+  created_at timestamp
+  updated_at timestamp
+}
+
+// Relationships
+sessions.user_id > users.id
+outlets.brand_id > brands.id
+vouchers.brand_id > brands.id
+vouchers.claimed_by > users.id
+vouchers.outlet_id > outlets.id
+point_transactions.user_id > users.id
+point_transactions.voucher_id - vouchers.id
