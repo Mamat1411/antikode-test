@@ -1,4 +1,5 @@
 import { Form } from '@inertiajs/react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -13,8 +14,10 @@ import { destroy } from '@/routes/outlets';
 import type { Outlet } from '@/types';
 
 export default function DeleteOutletDialog({ outlet }: { outlet: Outlet }) {
+    const [open, setOpen] = useState(false);
+
     return (
-        <Dialog>
+        <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
                 <Button variant="destructive" size="sm">
                     Delete
@@ -22,9 +25,16 @@ export default function DeleteOutletDialog({ outlet }: { outlet: Outlet }) {
             </DialogTrigger>
             <DialogContent>
                 <DialogTitle>Delete {outlet.name}?</DialogTitle>
-                <DialogDescription>This cannot be undone.</DialogDescription>
+                <DialogDescription>
+                    This cannot be undone. An outlet with redemptions cannot be
+                    deleted.
+                </DialogDescription>
 
-                <Form {...destroy.form(outlet.id)}>
+                <Form
+                    {...destroy.form(outlet.id)}
+                    // A refused delete returns to this page, so close by hand.
+                    onSuccess={() => setOpen(false)}
+                >
                     {({ processing }) => (
                         <DialogFooter className="gap-2">
                             <DialogClose asChild>

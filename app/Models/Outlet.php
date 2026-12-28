@@ -63,4 +63,9 @@ class Outlet extends Model
 
         $query->selectRaw("{$haversine} as distance_km", [$latitude, $latitude, $longitude]);
     }
+
+    public function hasRedemptions(): bool
+    {
+        return $this->vouchers()->exists();
+    }
 }

@@ -38,4 +38,10 @@ class Brand extends Model
             $query->whereLike('name', "%{$search}%");
         });
     }
+
+    public function hasRedemptions(): bool
+    {
+        return $this->vouchers()->whereNotNull('claimed_by')->exists()
+            || $this->outlets()->whereHas('vouchers')->exists();
+    }
 }

@@ -53,9 +53,16 @@ class BrandService
         return $brand;
     }
 
-    public function deleteBrandById(string $id): void
+    public function deleteBrandById(string $id): bool
     {
         $brand = $this->getBrandById($id);
+
+        if ($brand->hasRedemptions()) {
+            return false;
+        }
+
         $brand->delete();
+
+        return true;
     }
 }

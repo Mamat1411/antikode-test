@@ -105,7 +105,12 @@ class OutletController extends Controller
      */
     public function destroy(Outlet $outlet): RedirectResponse
     {
-        $this->outletService->deleteOutletById($outlet->id);
+        if (! $this->outletService->deleteOutletById($outlet->id)) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => 'This outlet has redemptions and cannot be deleted.']);
+
+            return back();
+        }
+
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Outlet deleted.']);
 
         return to_route('outlets.index');

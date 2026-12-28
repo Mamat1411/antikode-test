@@ -55,10 +55,17 @@ class OutletService
         return $outlet;
     }
 
-    public function deleteOutletById(string $id): void
+    public function deleteOutletById(string $id): bool
     {
         $outlet = $this->getOutletById($id);
+
+        if ($outlet->hasRedemptions()) {
+            return false;
+        }
+
         $outlet->delete();
+
+        return true;
     }
 
     public function findNearestOutlet(array $coordinates): Outlet

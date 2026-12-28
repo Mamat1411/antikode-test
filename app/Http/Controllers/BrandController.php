@@ -95,7 +95,12 @@ class BrandController extends Controller
      */
     public function destroy(string $id): RedirectResponse
     {
-        $this->brandService->deleteBrandById($id);
+        if (! $this->brandService->deleteBrandById($id)) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => 'This brand has redemptions and cannot be deleted.']);
+
+            return back();
+        }
+
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Brand deleted.']);
 
         return to_route('brands.index');
