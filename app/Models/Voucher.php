@@ -2,19 +2,34 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Database\Factories\VoucherFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property Carbon|null $claimed_at
+ */
 class Voucher extends Model
 {
     /** @use HasFactory<VoucherFactory> */
     use HasFactory, HasUuids;
 
+    protected $guarded = ['id', 'created_at', 'updated_at'];
+
+    protected function casts(): array
+    {
+        return [
+            'claimed_at' => 'datetime',
+        ];
+    }
+
     /**
      * Get the brand that owns the Voucher
+     *
+     * @return BelongsTo<Brand, $this>
      */
     public function brand(): BelongsTo
     {
@@ -23,6 +38,8 @@ class Voucher extends Model
 
     /**
      * Get the user that owns the Voucher
+     *
+     * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo
     {
@@ -31,6 +48,8 @@ class Voucher extends Model
 
     /**
      * Get the outlet that owns the Voucher
+     *
+     * @return BelongsTo<Outlet, $this>
      */
     public function outlet(): BelongsTo
     {

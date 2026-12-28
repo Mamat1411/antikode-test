@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\OutletController;
+use App\Http\Controllers\VoucherController;
 use App\Http\Resources\RegisterResource;
 use App\Http\Responses\ApiResponse;
 use Illuminate\Http\Request;
@@ -28,3 +29,5 @@ Route::group([
 });
 
 Route::get('/outlets/nearest', [OutletController::class, 'findNearestOutlet']);
+
+Route::post('/vouchers/claim', [VoucherController::class, 'claimVoucher'])->middleware(['auth:sanctum', 'throttle:10,1']);
