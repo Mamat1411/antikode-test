@@ -53,4 +53,14 @@ class User extends Authenticatable
     {
         return $this->hasMany(Voucher::class, 'claimed_by');
     }
+
+    /**
+     * Get all of the pointTransactions for the User
+     *
+     * @return HasMany<PointTransaction, $this>
+     */
+    public function pointTransactions(): HasMany
+    {
+        return $this->hasMany(PointTransaction::class);
+    }
 }
