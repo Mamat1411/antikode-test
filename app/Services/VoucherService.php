@@ -13,6 +13,7 @@ class VoucherService
     public function __construct(
         private Voucher $voucher,
         private OutletService $outletService,
+        private PointTransactionService $pointTransactionService,
     ) {}
 
     public function claimVoucher(array $request): Voucher
@@ -37,6 +38,8 @@ class VoucherService
                 'claimed_by' => auth()->id(),
                 'outlet_id' => $outlet->id,
             ]);
+
+            $this->pointTransactionService->deduct(auth()->user(), $voucher, 100);
 
             return $voucher->load(['brand:id,name', 'outlet:id,name']);
         });

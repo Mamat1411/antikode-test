@@ -2,6 +2,7 @@
 
 use App\Models\Brand;
 use App\Models\Outlet;
+use App\Models\PointTransaction;
 use App\Models\User;
 use App\Models\Voucher;
 use Illuminate\Support\Carbon;
@@ -17,6 +18,11 @@ function claimAt(Outlet $outlet): array
     return ['outlet_id' => $outlet->id];
 }
 
+function memberWithPoints(int $points = 500): User
+{
+    return User::factory()->create(['points' => $points]);
+}
+
 beforeEach(function () {
     $this->travelTo(jakartaTime('11:00:00'));
 });
@@ -26,7 +32,7 @@ it('gives the member a voucher of the brand that owns the outlet', function () {
     $outlet = Outlet::factory()->for($brand)->create(['name' => 'Senja Braga']);
     $otherBrandVoucher = Voucher::factory()->create();
     $voucher = Voucher::factory()->for($brand)->create(['code' => 'SENJA482']);
-    Sanctum::actingAs($member = User::factory()->create());
+    Sanctum::actingAs($member = memberWithPoints());
 
     $response = $this->postJson('/api/vouchers/claim', claimAt($outlet));
 
@@ -46,11 +52,57 @@ it('gives the member a voucher of the brand that owns the outlet', function () {
         ->and($otherBrandVoucher->refresh()->claimed_by)->toBeNull();
 });
 
+it('takes 100 points from the claiming member only and records why', function () {
+    $brand = Brand::factory()->create();
+    $outlet = Outlet::factory()->for($brand)->create();
+    $voucher = Voucher::factory()->for($brand)->create();
+    $bystander = memberWithPoints();
+    Sanctum::actingAs($member = memberWithPoints());
+
+    $this->postJson('/api/vouchers/claim', claimAt($outlet))->assertOk();
+
+    expect($member->refresh()->points)->toBe(400)
+        ->and($bystander->refresh()->points)->toBe(500);
+    $this->assertDatabaseCount('point_transactions', 1);
+    $this->assertDatabaseHas('point_transactions', ['user_id' => $member->id, 'voucher_id' => $voucher->id, 'amount' => -100]);
+});
+
+it('needs at least 100 points', function (int $points, int $status, int $left) {
+    $brand = Brand::factory()->create();
+    $outlet = Outlet::factory()->for($brand)->create();
+    $voucher = Voucher::factory()->for($brand)->create();
+    Sanctum::actingAs($member = memberWithPoints($points));
+
+    $response = $this->postJson('/api/vouchers/claim', claimAt($outlet));
+
+    $response->assertStatus($status);
+    expect($member->refresh()->points)->toBe($left)
+        ->and($voucher->refresh()->claimed_by !== null)->toBe($status === 200);
+    $this->assertDatabaseCount('point_transactions', $status === 200 ? 1 : 0);
+})->with([
+    'one point short' => [99, 422, 99],
+    'exactly enough' => [100, 200, 0],
+]);
+
+it('keeps the points and the voucher when the history cannot be written', function () {
+    $brand = Brand::factory()->create();
+    $outlet = Outlet::factory()->for($brand)->create();
+    $voucher = Voucher::factory()->for($brand)->create();
+    Sanctum::actingAs($member = memberWithPoints());
+    PointTransaction::creating(fn () => throw new RuntimeException('history unavailable'));
+
+    $response = $this->postJson('/api/vouchers/claim', claimAt($outlet));
+
+    $response->assertServerError();
+    expect($member->refresh()->points)->toBe(500)
+        ->and($voucher->refresh()->claimed_by)->toBeNull();
+});
+
 it('lets a member claim again until the brand is sold out', function () {
     $brand = Brand::factory()->create();
     $outlet = Outlet::factory()->for($brand)->create();
     Voucher::factory()->for($brand)->count(3)->create();
-    Sanctum::actingAs($member = User::factory()->create());
+    Sanctum::actingAs($member = memberWithPoints());
 
     $codes = collect(range(1, 3))->map(fn () => $this->postJson('/api/vouchers/claim', claimAt($outlet))
         ->assertOk()
@@ -58,7 +110,8 @@ it('lets a member claim again until the brand is sold out', function () {
     $soldOut = $this->postJson('/api/vouchers/claim', claimAt($outlet));
 
     expect($codes->unique())->toHaveCount(3)
-        ->and($member->vouchers()->count())->toBe(3);
+        ->and($member->vouchers()->count())->toBe(3)
+        ->and($member->refresh()->points)->toBe(200);
     $soldOut->assertConflict()->assertExactJson(['status' => 409, 'message' => 'Voucher sold out']);
 });
 
@@ -71,7 +124,7 @@ it('never hands over a voucher that another member claimed', function () {
         'claimed_at' => now(),
         'outlet_id' => $outlet->id,
     ]);
-    Sanctum::actingAs(User::factory()->create());
+    Sanctum::actingAs(memberWithPoints());
 
     $response = $this->postJson('/api/vouchers/claim', claimAt($outlet));
 
@@ -83,7 +136,7 @@ it('opens at 10:00 and closes at 12:00 Jakarta time', function (string $time, in
     $brand = Brand::factory()->create();
     $outlet = Outlet::factory()->for($brand)->create();
     $voucher = Voucher::factory()->for($brand)->create();
-    Sanctum::actingAs(User::factory()->create());
+    Sanctum::actingAs(memberWithPoints());
     $this->travelTo(jakartaTime($time));
 
     $response = $this->postJson('/api/vouchers/claim', claimAt($outlet));
@@ -118,7 +171,7 @@ it('forbids an admin from claiming', function () {
 });
 
 it('rejects a missing or malformed outlet id', function (array $payload) {
-    Sanctum::actingAs(User::factory()->create());
+    Sanctum::actingAs(memberWithPoints());
 
     $response = $this->postJson('/api/vouchers/claim', $payload);
 
@@ -129,7 +182,7 @@ it('rejects a missing or malformed outlet id', function (array $payload) {
 ]);
 
 it('returns 404 for an outlet that does not exist', function () {
-    Sanctum::actingAs(User::factory()->create());
+    Sanctum::actingAs(memberWithPoints());
 
     $response = $this->postJson('/api/vouchers/claim', ['outlet_id' => fake()->uuid()]);
 
@@ -137,7 +190,7 @@ it('returns 404 for an outlet that does not exist', function () {
 });
 
 it('limits a member to ten claim requests per minute', function () {
-    Sanctum::actingAs(User::factory()->create());
+    Sanctum::actingAs(memberWithPoints());
     foreach (range(1, 10) as $attempt) {
         $this->postJson('/api/vouchers/claim')->assertUnprocessable();
     }
