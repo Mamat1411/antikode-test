@@ -1,12 +1,20 @@
 import { Head, Link, setLayoutProps } from '@inertiajs/react';
+import BackButton from '@/components/back-button';
 import DeleteOutletDialog from '@/components/delete-outlet-dialog';
 import Heading from '@/components/heading';
+import RedemptionTable from '@/components/redemption-table';
+import TablePagination from '@/components/table-pagination';
 import { Button } from '@/components/ui/button';
 import { show as showBrand } from '@/routes/brands';
 import { edit, index, show } from '@/routes/outlets';
-import type { OutletWithBrand } from '@/types';
+import type { OutletWithBrand, Paginated, Redemption } from '@/types';
 
-export default function OutletsShow({ outlet }: { outlet: OutletWithBrand }) {
+type Props = {
+    outlet: OutletWithBrand;
+    redemptions: Paginated<Redemption>;
+};
+
+export default function OutletsShow({ outlet, redemptions }: Props) {
     setLayoutProps({
         breadcrumbs: [
             { title: 'Outlets', href: index() },
@@ -19,6 +27,8 @@ export default function OutletsShow({ outlet }: { outlet: OutletWithBrand }) {
             <Head title={outlet.name} />
 
             <div className="flex max-w-3xl flex-col gap-4 px-4 py-6">
+                <BackButton fallback={index.url()} />
+
                 <div className="flex items-start justify-between gap-4">
                     <Heading title={outlet.name} description="Outlet detail" />
 
@@ -55,6 +65,12 @@ export default function OutletsShow({ outlet }: { outlet: OutletWithBrand }) {
                         <dd>{outlet.longitude ?? 'Not set'}</dd>
                     </div>
                 </dl>
+
+                <section className="mt-4 flex flex-col gap-3">
+                    <Heading variant="small" title="Redemptions" />
+                    <RedemptionTable redemptions={redemptions.data} />
+                    <TablePagination paginator={redemptions} replace />
+                </section>
             </div>
         </>
     );

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Voucher;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
 class VoucherService
@@ -43,5 +44,15 @@ class VoucherService
 
             return $voucher->load(['brand:id,name', 'outlet:id,name']);
         });
+    }
+
+    public function getRedemptionsByOutlet(string $outletId, int $perPage = 10): LengthAwarePaginator
+    {
+        return $this->voucher
+            ->where('outlet_id', $outletId)
+            ->with('user:id,name,email')
+            ->latest('claimed_at')
+            ->orderByDesc('id')
+            ->paginate($perPage, ['id', 'code', 'claimed_by', 'claimed_at']);
     }
 }

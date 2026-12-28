@@ -1,4 +1,5 @@
 import { Head, Link, setLayoutProps } from '@inertiajs/react';
+import BackButton from '@/components/back-button';
 import DeleteBrandDialog from '@/components/delete-brand-dialog';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,8 @@ export default function BrandsShow({ brand, outlets }: Props) {
             <Head title={brand.name} />
 
             <div className="flex max-w-3xl flex-col gap-4 px-4 py-6">
+                <BackButton fallback={index.url()} />
+
                 <div className="flex items-start justify-between gap-4">
                     <Heading title={brand.name} description="Brand detail" />
 

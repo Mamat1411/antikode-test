@@ -9,6 +9,7 @@ use App\Http\Responses\ApiResponse;
 use App\Models\Outlet;
 use App\Services\BrandService;
 use App\Services\OutletService;
+use App\Services\VoucherService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,6 +23,7 @@ class OutletController extends Controller
     public function __construct(
         private OutletService $outletService,
         private BrandService $brandService,
+        private VoucherService $voucherService,
     ) {}
 
     /**
@@ -72,6 +74,7 @@ class OutletController extends Controller
     {
         return Inertia::render('outlets/show', [
             'outlet' => $this->outletService->getOutletById($outlet->id),
+            'redemptions' => $this->voucherService->getRedemptionsByOutlet($outlet->id),
         ]);
     }
 
