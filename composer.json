@@ -77,6 +77,11 @@
             "@types:check",
             "@php artisan test"
         ],
+        "test:concurrency": [
+            "@putenv DB_CONNECTION=pgsql",
+            "@putenv DB_DATABASE=antikode_testing",
+            "@php artisan test tests/Concurrency"
+        ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"
